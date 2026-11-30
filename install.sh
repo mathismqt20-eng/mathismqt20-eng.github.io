@@ -22,6 +22,10 @@ fail() { printf '\n\033[31m✗ %s\033[0m\n' "$1"; exit 1; }
 [ "$(uname -s)" = "Darwin" ] || fail "Ce programme d'installation est prévu pour Mac."
 [ "$(id -u)" != "0" ] || fail "Ne lance pas l'installation avec sudo."
 
+# Téléchargements : 3 essais, délai maximum, barre de progression pour les gros fichiers
+get()  { curl -fsSL --retry 3 --retry-delay 3 --connect-timeout 20 --max-time 120 "$1" -o "$2"; }
+getp() { curl -fL -# --retry 3 --retry-delay 3 --connect-timeout 20 --max-time 900 "$1" -o "$2"; }
+
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -33,12 +37,13 @@ else
   say "1/5 · Installation de Node.js (moteur du dashboard)…"
   case "$(uname -m)" in arm64) ARCH=arm64 ;; x86_64) ARCH=x64 ;; *) fail "Processeur non reconnu." ;; esac
   # (téléchargé dans un fichier d'abord : couper le flux en cours de route ferait échouer le script)
-  curl -fsSL https://nodejs.org/dist/index.json -o "$TMP/index.json" || fail "Impossible de joindre nodejs.org. Vérifie ta connexion Internet."
+  get https://nodejs.org/dist/index.json "$TMP/index.json" || fail "Impossible de joindre nodejs.org. Vérifie ta connexion Internet."
   V=$(grep -o '"version":"v[0-9.]*"[^}]*"lts":"[A-Za-z]*"' "$TMP/index.json" | sed -n '1s/.*"version":"\(v[0-9.]*\)".*/\1/p')
   [ -n "$V" ] || fail "Impossible de trouver la version de Node.js."
   F="node-$V-darwin-$ARCH.tar.gz"
-  curl -fsSL "https://nodejs.org/dist/$V/$F" -o "$TMP/$F"
-  curl -fsSL "https://nodejs.org/dist/$V/SHASUMS256.txt" -o "$TMP/SHASUMS256.txt"
+  echo "   Téléchargement de Node.js $V (environ 50 Mo)…"
+  getp "https://nodejs.org/dist/$V/$F" "$TMP/$F" || fail "Téléchargement de Node.js impossible. Vérifie ta connexion et relance."
+  get "https://nodejs.org/dist/$V/SHASUMS256.txt" "$TMP/SHASUMS256.txt" || fail "Téléchargement de Node.js impossible."
   (cd "$TMP" && grep " $F\$" SHASUMS256.txt | shasum -a 256 -c - >/dev/null) || fail "Le téléchargement de Node.js est corrompu."
   mkdir -p "$HOME/.local"
   tar -xzf "$TMP/$F" -C "$TMP"
@@ -50,9 +55,9 @@ export PATH="$NODE_DIR/bin:$PATH"
 
 # ---------- 2. Téléchargement + vérification de la signature ----------
 say "2/5 · Téléchargement de Tableau Perso…"
-curl -fsSL "$MANIFEST_URL?t=$(date +%s)" -o "$TMP/version.json" || fail "Impossible de joindre le serveur de mises à jour."
+get "$MANIFEST_URL?t=$(date +%s)" "$TMP/version.json" || fail "Impossible de joindre le serveur de mises à jour."
 ZIP_URL=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).url)' "$TMP/version.json")
-curl -fsSL "$ZIP_URL" -o "$TMP/paquet.zip" || fail "Téléchargement du paquet impossible."
+getp "$ZIP_URL" "$TMP/paquet.zip" || fail "Téléchargement du paquet impossible. Vérifie ta connexion et relance."
 PUBLIC_KEY="$PUBLIC_KEY" node -e '
   const fs=require("fs"),c=require("crypto");
   const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8")), z=fs.readFileSync(process.argv[2]);
