@@ -116,30 +116,23 @@ if [ -z "${TABLEAU_NO_AGENT:-}" ]; then
 fi
 
 # L'appli elle-même (dans ~/Applications, visible dans le Launchpad et Spotlight)
+# Mini-appli AppleScript (format qu'Apple sait lancer, sans compte développeur payant) :
+# elle exécute distribution/app-main.sh (mises à jour, démarrage du moteur, ouverture de la fenêtre).
 rm -rf "$BUNDLE"
-mkdir -p "$BUNDLE/Contents/MacOS" "$BUNDLE/Contents/Resources"
-cp distribution/app-main.sh "$BUNDLE/Contents/MacOS/TableauPerso"
-chmod +x "$BUNDLE/Contents/MacOS/TableauPerso"
-cp distribution/AppIcon.icns "$BUNDLE/Contents/Resources/AppIcon.icns"
-VERSION=$(node -p 'require("./package.json").version')
-cat > "$BUNDLE/Contents/Info.plist" <<PL
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>CFBundleName</key><string>Tableau Perso</string>
-  <key>CFBundleDisplayName</key><string>Tableau Perso</string>
-  <key>CFBundleIdentifier</key><string>be.tableauperso.app</string>
-  <key>CFBundleExecutable</key><string>TableauPerso</string>
-  <key>CFBundleIconFile</key><string>AppIcon</string>
-  <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>$VERSION</string>
-  <key>LSUIElement</key><true/>
-</dict></plist>
-PL
+mkdir -p "$HOME/Applications"
+osacompile -o "$BUNDLE" -e 'do shell script "/bin/zsh \"$HOME/TableauPerso/distribution/app-main.sh\" > /dev/null 2>&1 &"' || fail "Impossible de créer l'appli."
+cp distribution/AppIcon.icns "$BUNDLE/Contents/Resources/applet.icns"
+rm -f "$BUNDLE/Contents/Resources/Assets.car"
+/usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$BUNDLE/Contents/Info.plist" >/dev/null 2>&1 || true
+/usr/libexec/PlistBuddy -c "Set :CFBundleIconFile applet" "$BUNDLE/Contents/Info.plist" >/dev/null 2>&1 || /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string applet" "$BUNDLE/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string be.tableauperso.app" "$BUNDLE/Contents/Info.plist" >/dev/null 2>&1 || /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier be.tableauperso.app" "$BUNDLE/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleName Tableau Perso" "$BUNDLE/Contents/Info.plist" >/dev/null 2>&1 || true
+codesign --force --deep -s - "$BUNDLE" >/dev/null 2>&1 || true
 touch "$BUNDLE"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$BUNDLE" >/dev/null 2>&1 || true
 
 # Ajout au Dock (si pas déjà présent)
-if [ -z "${TABLEAU_NO_DOCK:-}" ] && ! defaults read com.apple.dock persistent-apps 2>/dev/null | grep -q "Tableau Perso.app"; then
+if [ -z "${TABLEAU_NO_DOCK:-}" ] && ! defaults read com.apple.dock persistent-apps 2>/dev/null | grep -qE "Tableau( |%20)Perso.app"; then
   defaults write com.apple.dock persistent-apps -array-add "<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>file://$BUNDLE/</string><key>_CFURLStringType</key><integer>15</integer></dict></dict></dict>"
   killall Dock >/dev/null 2>&1 || true
 fi
