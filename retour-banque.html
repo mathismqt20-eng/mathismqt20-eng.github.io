@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<title>Retour vers Tableau Perso</title>
+<script>
+  // Page de passage : renvoie la réponse de la banque vers le dashboard qui tourne sur ton Mac.
+  // Rien n'est enregistré ni envoyé ailleurs.
+  location.replace("http://localhost:3000/api/belfius/callback" + location.search);
+</script>
+</head>
+<body style="font-family:-apple-system,system-ui,sans-serif;padding:2rem">
+  <p>Retour vers ton dashboard… Si rien ne se passe, vérifie que le dashboard est bien lancé sur ce Mac.</p>
+</body>
+</html>
