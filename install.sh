@@ -32,7 +32,9 @@ if [ -x "$NODE_DIR/bin/node" ] && node_ok "$NODE_DIR/bin/node"; then
 else
   say "1/5 · Installation de Node.js (moteur du dashboard)…"
   case "$(uname -m)" in arm64) ARCH=arm64 ;; x86_64) ARCH=x64 ;; *) fail "Processeur non reconnu." ;; esac
-  V=$(curl -fsSL https://nodejs.org/dist/index.json | grep -o '"version":"v[0-9.]*"[^}]*"lts":"[A-Za-z]*"' | head -1 | grep -o 'v[0-9.]*' | head -1)
+  # (téléchargé dans un fichier d'abord : couper le flux en cours de route ferait échouer le script)
+  curl -fsSL https://nodejs.org/dist/index.json -o "$TMP/index.json" || fail "Impossible de joindre nodejs.org. Vérifie ta connexion Internet."
+  V=$(grep -o '"version":"v[0-9.]*"[^}]*"lts":"[A-Za-z]*"' "$TMP/index.json" | sed -n '1s/.*"version":"\(v[0-9.]*\)".*/\1/p')
   [ -n "$V" ] || fail "Impossible de trouver la version de Node.js."
   F="node-$V-darwin-$ARCH.tar.gz"
   curl -fsSL "https://nodejs.org/dist/$V/$F" -o "$TMP/$F"
