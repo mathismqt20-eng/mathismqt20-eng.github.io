@@ -68,7 +68,7 @@ PUBLIC_KEY="$PUBLIC_KEY" node -e '
 ' "$TMP/version.json" "$TMP/paquet.zip" || fail "Le paquet n'est pas authentique : installation annulée."
 
 # ---------- 3. Installation des fichiers ----------
-say "3/5 · Installation dans $APP…"
+say "3/5 · Installation dans ${APP}…"
 /usr/bin/ditto -x -k "$TMP/paquet.zip" "$TMP/x"
 mkdir -p "$APP"
 /usr/bin/rsync -a --delete --exclude=/data/ --exclude=/secrets/ --exclude=/.env.local --exclude=/node_modules/ --exclude=/.next/ "$TMP/x/app/" "$APP/"
